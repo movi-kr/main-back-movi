@@ -1,0 +1,30 @@
+# 빌드 결과물·캐시 (컨테이너 안에서 다시 빌드)
+build/
+.gradle/
+**/build/
+out/
+bin/
+
+# VCS / IDE / OS
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+
+# Docker / 문서 (이미지에 불필요)
+Dockerfile
+.dockerignore
+compose.yaml
+README.md
+*.md
+
+# 혹시 모를 비밀값
+.env
+.env.*
+*.pem
+*.key

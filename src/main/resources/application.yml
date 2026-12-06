@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: movi
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      discovery:
+        enabled: false   # /actuator 목록 페이지 비노출
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: true
