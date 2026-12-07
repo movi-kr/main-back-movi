@@ -14,11 +14,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 
 /**
  * 실제 내장 Tomcat을 임의 포트로 띄우고 HTTP로 Actuator Health Endpoint를 검증한다.
+ * DataSource는 Testcontainers PostgreSQL을 사용한다.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(TestcontainersConfiguration.class)
 class MoviApplicationTests {
 
 	private static final HttpClient HTTP = HttpClient.newHttpClient();

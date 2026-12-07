@@ -1,6 +1,13 @@
 spring:
   application:
     name: movi
+  # 접속 정보(url/username/password)는 프로필별 설정에서 주입한다. (개발: application-dev.yml)
+  datasource:
+    hikari:
+      pool-name: movi-hikari
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000   # ms
 
 server:
   port: 8080
