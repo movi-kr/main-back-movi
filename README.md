@@ -15,6 +15,7 @@ MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드
 - `spring-boot-starter-webmvc` — Spring Web (내장 Tomcat)
 - `spring-boot-starter-actuator` — Health / Probe
 - `spring-boot-starter-jdbc` + `org.postgresql:postgresql` — DataSource(HikariCP) / PostgreSQL 드라이버
+- `spring-boot-starter-flyway` + `org.flywaydb:flyway-database-postgresql` — DB 마이그레이션 (Boot BOM 기준 Flyway 12.11.0)
 - 테스트: `spring-boot-starter-webmvc-test`, `spring-boot-starter-actuator-test`, `spring-boot-starter-jdbc-test`, `spring-boot-testcontainers`, `testcontainers-postgresql`, `junit-platform-launcher`
 
 ## 개발 DB 연결 (프로필 `dev`)
@@ -23,7 +24,7 @@ MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드
 |---|---|
 | 대상 | 기존 PostgreSQL Compose(`movi`)의 `movi-postgres` (18.7) |
 | 네트워크 | 외부 네트워크 `movi-backend` (호스트명 `postgres:5432`), DB 포트는 호스트에 공개하지 않음 |
-| DB / 계정 | `movi` / `movi_app` (앱 전용, SUPERUSER·CREATEDB·CREATEROLE 없음) |
+| DB / 계정 | `movi` / `movi_app` (앱 전용, SUPERUSER·CREATEDB·CREATEROLE 없음), Flyway는 `movi_owner` |
 | 비밀번호 | Compose secret → `/run/secrets/movi_app_password` → `spring.config.import: configtree:/run/secrets/` |
 | 커넥션 풀 | HikariCP `movi-hikari`, 최대 5 / 최소 유휴 1 / 연결 타임아웃 5s |
 
@@ -50,6 +51,33 @@ sudo install -o 10001 -g 10001 -m 0400 \
 docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 # 예) DB connection check OK: SELECT 1 => 1 (database=movi, user=movi_app, server=PostgreSQL 18.7 ...)
 ```
+
+## DB 스키마 (Flyway)
+
+테이블은 이 저장소의 Flyway 한 곳에서만 만들고 바꾼다. py-back(수집기)을 포함한 다른 서비스는 테이블을 만들지 않는다.
+
+| 스키마 | 용도 | 테이블 |
+|---|---|---|
+| `market` | 앱 조회용 | `listing`, `listing_price_history`, `listing_photo`, `listing_option`, `listing_inspection`, `inspection_panel`, `option_category`, `option_item`, `option_alias`, `car_model`, `model_alias` |
+| `ingestion` | 수집 과정용 | `listing_raw`, `crawl_run`, `crawl_recheck`, `unmapped_option` |
+
+| 마이그레이션 | 내용 |
+|---|---|
+| `V1__listing_schema.sql` | 테이블 15개와 인덱스 |
+| `V2__option_catalog.sql` | 옵션 분류 8개, 공통 옵션 64개 |
+| `V3__grants.sql` | 역할별 테이블·시퀀스 권한 |
+
+| 역할 | 접속 주체 | `market` | `ingestion` |
+|---|---|---|---|
+| `movi_owner` | Flyway (`spring.flyway.user`) | 소유자 (테이블 생성·변경) | 소유자 (테이블 생성·변경) |
+| `movi_ingestion` | py-back 수집기 | SELECT·INSERT·UPDATE, `listing_option`·`listing_photo`·`inspection_panel` DELETE | SELECT·INSERT·UPDATE, `listing_raw` DELETE |
+| `movi_app` | 이 앱의 DataSource | SELECT | `crawl_recheck` INSERT만 (SELECT가 없으므로 `RETURNING` 불가) |
+
+- 두 스키마는 관리자가 미리 만들고 소유자를 `movi_owner`로 둔다. Flyway는 스키마를 만들지 않는다(`create-schemas: false`).
+- 이력 테이블은 `market.flyway_schema_history`.
+- Flyway 비밀번호: Compose secret `movi_owner_password` → `/run/secrets/movi_owner_password`. 원본 `/opt/movi/secrets/movi_owner_password`를 `10001:10001 0400`으로 둔다(이 컨테이너만 읽으므로 사본 없음).
+- 새 테이블을 추가하는 마이그레이션은 같은 파일 안에서 권한도 부여한다(V3는 테이블을 이름으로 나열하며, 기본 권한을 쓰지 않는다).
+- 테스트는 운영과 같은 역할·스키마를 `src/test/resources/db/test-roles.sql`로 만들고, Flyway를 `movi_owner`로 실행해 테이블 수·옵션 수·역할별 권한을 검증한다(`FlywayMigrationTests`).
 
 ## Health Check
 
