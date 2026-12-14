@@ -8,6 +8,13 @@ spring:
       maximum-pool-size: 5
       minimum-idle: 1
       connection-timeout: 5000   # ms
+  # 테이블은 이 저장소의 Flyway 한 곳에서만 만들고 바꾼다. (src/main/resources/db/migration)
+  # 두 스키마(market, ingestion)는 관리자가 미리 만들고 소유자를 Flyway 계정(movi_owner)으로 둔다.
+  flyway:
+    schemas: market,ingestion
+    default-schema: market        # 이력 테이블: market.flyway_schema_history
+    create-schemas: false
+    validate-migration-naming: true
 
 server:
   port: 8080
