@@ -11,7 +11,14 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:18080:8080"   # 루프백 전용 바인딩 (외부 공개 금지)
-    # 현재 단계에서는 PostgreSQL 네트워크(movi-backend)에 연결하지 않음
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+    # 앱 전용 DB 계정(movi_app) 비밀번호 — /run/secrets/movi_app_password 로 마운트 (이미지·저장소·환경변수에 미포함)
+    secrets:
+      - movi_app_password
+    networks:
+      - default
+      - movi-backend   # 기존 PostgreSQL Compose(movi)의 내부 네트워크. DB 포트는 호스트에 공개하지 않음
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777   # Tomcat 작업 디렉터리 / JVM 임시 파일
@@ -35,3 +42,13 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  movi-backend:
+    external: true   # /opt/movi/compose 에서 생성·관리 (이 프로젝트에서 생성/삭제하지 않음)
+
+secrets:
+  # Postgres 원본(movi_app_password, 999:0 0400)의 앱 전용 사본. 컨테이너 실행 사용자(10001)만 읽기 가능
+  #   sudo install -o 10001 -g 10001 -m 0400 /opt/movi/secrets/movi_app_password /opt/movi/secrets/movi_app_password_mainback
+  movi_app_password:
+    file: /opt/movi/secrets/movi_app_password_mainback

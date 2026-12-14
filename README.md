@@ -1,6 +1,6 @@
 # MOVI Main Backend
 
-MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드 · 컨테이너화 · 배포 환경 검증용 최소 프로젝트다.
+MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드 · 컨테이너화 · 배포 환경 · 개발 DB 연결 검증용 최소 프로젝트다.
 
 ## 버전
 
@@ -14,7 +14,42 @@ MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드
 
 - `spring-boot-starter-webmvc` — Spring Web (내장 Tomcat)
 - `spring-boot-starter-actuator` — Health / Probe
-- 테스트: `spring-boot-starter-webmvc-test`, `spring-boot-starter-actuator-test`, `junit-platform-launcher`
+- `spring-boot-starter-jdbc` + `org.postgresql:postgresql` — DataSource(HikariCP) / PostgreSQL 드라이버
+- 테스트: `spring-boot-starter-webmvc-test`, `spring-boot-starter-actuator-test`, `spring-boot-starter-jdbc-test`, `spring-boot-testcontainers`, `testcontainers-postgresql`, `junit-platform-launcher`
+
+## 개발 DB 연결 (프로필 `dev`)
+
+| 항목 | 값 |
+|---|---|
+| 대상 | 기존 PostgreSQL Compose(`movi`)의 `movi-postgres` (18.7) |
+| 네트워크 | 외부 네트워크 `movi-backend` (호스트명 `postgres:5432`), DB 포트는 호스트에 공개하지 않음 |
+| DB / 계정 | `movi` / `movi_app` (앱 전용, SUPERUSER·CREATEDB·CREATEROLE 없음) |
+| 비밀번호 | Compose secret → `/run/secrets/movi_app_password` → `spring.config.import: configtree:/run/secrets/` |
+| 커넥션 풀 | HikariCP `movi-hikari`, 최대 5 / 최소 유휴 1 / 연결 타임아웃 5s |
+
+- 설정 파일: `application.yml`(공통 풀 설정), `application-dev.yml`(접속 정보). Compose에서 `SPRING_PROFILES_ACTIVE=dev`.
+- 호스트·포트·DB·계정은 `MOVI_DB_HOST` / `MOVI_DB_PORT` / `MOVI_DB_NAME` / `MOVI_DB_USERNAME`으로 덮어쓸 수 있다 (기본값은 위 표).
+- 기동 시 `DatabaseConnectionVerifier`가 실제 DataSource로 `SELECT 1`을 실행하고 결과(DB·계정·서버 버전)만 로그에 남긴다. 실패하면 기동을 중단한다. (`movi.db.startup-check`)
+- 비밀값(비밀번호, 전체 JDBC URL)은 저장소·이미지·환경변수·로그에 남기지 않는다.
+
+### 비밀번호 파일
+
+Postgres가 쓰는 원본 `/opt/movi/secrets/movi_app_password`는 `999:0 0400`이라 앱 컨테이너 사용자(uid 10001)가 읽을 수 없다. 앱 전용 사본을 둔다.
+
+```bash
+sudo install -o 10001 -g 10001 -m 0400 \
+  /opt/movi/secrets/movi_app_password \
+  /opt/movi/secrets/movi_app_password_mainback
+```
+
+**`movi_app` 비밀번호를 변경하면 위 명령으로 사본도 다시 만든 뒤 `docker compose up -d --force-recreate`로 재기동한다.**
+
+### 검증
+
+```bash
+docker logs movi-main-backend 2>&1 | grep 'DB connection check'
+# 예) DB connection check OK: SELECT 1 => 1 (database=movi, user=movi_app, server=PostgreSQL 18.7 ...)
+```
 
 ## Health Check
 
@@ -30,10 +65,15 @@ MOVI 메인 백엔드 (Spring Boot). 현재는 비즈니스 로직 없이 빌드
 
 ## 로컬 빌드 / 테스트
 
-호스트에 JDK가 없으면 Docker의 JDK 21 컨테이너로 실행한다.
+테스트는 Testcontainers로 임시 PostgreSQL(`postgres:18.7-bookworm`)을 띄워 실행하므로 Docker가 필요하다. 개발 DB·비밀값은 사용하지 않는다.
+
+호스트에 JDK가 없으면 Docker의 JDK 21 컨테이너로 실행한다. (Docker 소켓 연결 필요)
 
 ```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e GRADLE_USER_HOME=/gradle-home \
+docker run --rm -u "$(id -u):$(id -g)" --group-add "$(getent group docker | cut -d: -f3)" --network host \
+  -e HOME=/tmp -e GRADLE_USER_HOME=/gradle-home \
+  -e TESTCONTAINERS_HOST_OVERRIDE=localhost -e TESTCONTAINERS_RYUK_DISABLED=true \
+  -v /var/run/docker.sock:/var/run/docker.sock \
   -v ~/.gradle:/gradle-home -v "$PWD":/workspace -w /workspace \
   eclipse-temurin:21-jdk-noble ./gradlew --no-daemon clean build
 ```
@@ -42,7 +82,7 @@ JDK 21이 설치되어 있으면 `./gradlew clean build`.
 
 ## 배포 (MOVI VM)
 
-Compose 프로젝트 `movi-main-backend`. 기존 PostgreSQL(`movi`), Beszel(`movi-monitoring`) Compose와 분리되어 있고 DB 네트워크에는 연결하지 않는다.
+Compose 프로젝트 `movi-main-backend`. 기존 PostgreSQL(`movi`), Beszel(`movi-monitoring`) Compose와 분리되어 있고, PostgreSQL 쪽 네트워크 `movi-backend`에는 외부 네트워크로 참여만 한다. (생성·삭제는 `movi` 프로젝트 담당)
 
 ```bash
 # 1) 테스트 (위 명령)
@@ -55,7 +95,11 @@ docker compose ps
 docker inspect -f '{{.State.Health.Status}}' movi-main-backend
 # 5) Health 확인 (호스트 루프백 전용)
 curl -s http://127.0.0.1:18080/actuator/health/readiness
+# 6) DB 연결 확인
+docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 ```
+
+- `/actuator/health`(전체)에는 DB 상태가 포함되어 DB 장애 시 `DOWN`이 된다. Docker HEALTHCHECK가 보는 `readiness`에는 DB를 넣지 않았다. (DB 일시 장애로 앱 컨테이너가 unhealthy 처리되지 않도록)
 
 ## 컨테이너 구성 요약
 
