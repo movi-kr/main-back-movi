@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import kr.movi.backend.TestcontainersConfiguration;
 
 /**
- * Flyway V1~V3가 market·ingestion 스키마에 테이블 15개, 옵션 카탈로그, 역할별 권한을 만드는지 검증한다.
+ * Flyway V1~V4가 market·ingestion 스키마에 테이블 15개, 옵션 카탈로그·매핑, 역할별 권한을 만드는지 검증한다.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -32,10 +32,10 @@ class FlywayMigrationTests {
 	private JdbcTemplate jdbc;
 
 	@Test
-	void appliesV1ToV3AsOwner() {
+	void appliesAllMigrationsAsOwner() {
 		List<String> versions = this.jdbc.queryForList(
 				"SELECT version FROM market.flyway_schema_history WHERE success ORDER BY installed_rank", String.class);
-		assertThat(versions).containsExactly("1", "2", "3");
+		assertThat(versions).containsExactly("1", "2", "3", "4");
 		assertThat(this.jdbc.queryForList("SELECT DISTINCT installed_by FROM market.flyway_schema_history",
 				String.class))
 			.containsExactly(TestcontainersConfiguration.OWNER_USER);
@@ -58,6 +58,15 @@ class FlywayMigrationTests {
 		assertThat(this.jdbc.queryForList(
 				"SELECT count(*) FROM market.option_item GROUP BY category_id", Integer.class))
 			.containsOnly(8);
+	}
+
+	@Test
+	void kbchachachaOptionAliasesPointToCatalog() {
+		assertThat(count("market.option_alias")).isEqualTo(6);
+		assertThat(this.jdbc.queryForObject("""
+				SELECT count(*) FROM market.option_alias a
+				LEFT JOIN market.option_item i ON i.id = a.option_id
+				WHERE a.source = 'kbchachacha' AND i.id IS NULL""", Integer.class)).isZero();
 	}
 
 	@ParameterizedTest(name = "{0} {2} {1} = {3}")

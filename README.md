@@ -66,6 +66,7 @@ docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 | `V1__listing_schema.sql` | 테이블 15개와 인덱스 |
 | `V2__option_catalog.sql` | 옵션 분류 8개, 공통 옵션 64개 |
 | `V3__grants.sql` | 역할별 테이블·시퀀스 권한 |
+| `V4__kbchachacha_option_alias.sql` | KB차차차 옵션 표기 → 공통 옵션 매핑 6개 (뜻이 분명히 같은 것만) |
 
 | 역할 | 접속 주체 | `market` | `ingestion` |
 |---|---|---|---|
