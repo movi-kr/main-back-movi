@@ -1,6 +1,7 @@
 # 개발 환경 (MOVI VM, Docker Compose) — 개발 PostgreSQL 연결
 # 비밀번호는 저장소에 두지 않는다. Compose secret(/run/secrets/movi_app_password)을
 # configtree로 읽어 `movi_app_password` 프로퍼티로 주입한다. (파일이 없으면 기동 실패)
+# Flyway는 앱 계정과 분리된 movi_owner로 접속한다. (/run/secrets/movi_owner_password → `movi_owner_password`)
 spring:
   config:
     import: "configtree:/run/secrets/"
@@ -8,6 +9,9 @@ spring:
     url: jdbc:postgresql://${MOVI_DB_HOST:postgres}:${MOVI_DB_PORT:5432}/${MOVI_DB_NAME:movi}?ApplicationName=movi-main-backend
     username: ${MOVI_DB_USERNAME:movi_app}
     password: ${movi_app_password}
+  flyway:
+    user: ${MOVI_DB_OWNER_USERNAME:movi_owner}
+    password: ${movi_owner_password}
 
 movi:
   db:

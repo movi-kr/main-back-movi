@@ -16,6 +16,7 @@ services:
     # 앱 전용 DB 계정(movi_app) 비밀번호 — /run/secrets/movi_app_password 로 마운트 (이미지·저장소·환경변수에 미포함)
     secrets:
       - movi_app_password
+      - movi_owner_password   # Flyway 전용 DB 계정(movi_owner). 테이블 생성·변경은 이 계정만 한다
     networks:
       - default
       - movi-backend   # 기존 PostgreSQL Compose(movi)의 내부 네트워크. DB 포트는 호스트에 공개하지 않음
@@ -52,3 +53,6 @@ secrets:
   #   sudo install -o 10001 -g 10001 -m 0400 /opt/movi/secrets/movi_app_password /opt/movi/secrets/movi_app_password_mainback
   movi_app_password:
     file: /opt/movi/secrets/movi_app_password_mainback
+  # Flyway 전용 계정 비밀번호. 이 컨테이너만 읽으므로 사본 없이 원본을 10001:10001 0400으로 둔다
+  movi_owner_password:
+    file: /opt/movi/secrets/movi_owner_password
