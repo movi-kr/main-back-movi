@@ -19,6 +19,12 @@ spring:
 server:
   port: 8080
 
+# API 명세 (Swagger UI: /swagger-ui.html, OpenAPI JSON: /v3/api-docs). /api/** 만 문서화한다.
+springdoc:
+  paths-to-match: /api/**
+  swagger-ui:
+    operations-sorter: method
+
 management:
   endpoints:
     web:
