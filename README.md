@@ -67,6 +67,7 @@ docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 | `V2__option_catalog.sql` | 옵션 분류 8개, 공통 옵션 64개 |
 | `V3__grants.sql` | 역할별 테이블·시퀀스 권한 |
 | `V4__kbchachacha_option_alias.sql` | KB차차차 옵션 표기 → 공통 옵션 매핑 6개 (뜻이 분명히 같은 것만) |
+| `V5__listing_fuel_hydrogen.sql` | 연료 값에 수소(`HYDROGEN`) 추가, `listing.fuel` 허용 값을 컬럼 주석으로 기록 |
 
 | 역할 | 접속 주체 | `market` | `ingestion` |
 |---|---|---|---|
@@ -76,6 +77,7 @@ docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 
 - 두 스키마는 관리자가 미리 만들고 소유자를 `movi_owner`로 둔다. Flyway는 스키마를 만들지 않는다(`create-schemas: false`).
 - 이력 테이블은 `market.flyway_schema_history`.
+- 개발 DB에 적용된 마이그레이션은 고치지 않는다(체크섬 검증 실패로 기동이 멈춘다). 바꿀 내용은 새 버전으로 추가한다.
 - Flyway 비밀번호: Compose secret `movi_owner_password` → `/run/secrets/movi_owner_password`. 원본 `/opt/movi/secrets/movi_owner_password`를 `10001:10001 0400`으로 둔다(이 컨테이너만 읽으므로 사본 없음).
 - 새 테이블을 추가하는 마이그레이션은 같은 파일 안에서 권한도 부여한다(V3는 테이블을 이름으로 나열하며, 기본 권한을 쓰지 않는다).
 - 테스트는 운영과 같은 역할·스키마를 `src/test/resources/db/test-roles.sql`로 만들고, Flyway를 `movi_owner`로 실행해 테이블 수·옵션 수·역할별 권한을 검증한다(`FlywayMigrationTests`).
