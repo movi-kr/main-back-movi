@@ -82,6 +82,19 @@ docker logs movi-main-backend 2>&1 | grep 'DB connection check'
 - 새 테이블을 추가하는 마이그레이션은 같은 파일 안에서 권한도 부여한다(V3는 테이블을 이름으로 나열하며, 기본 권한을 쓰지 않는다).
 - 테스트는 운영과 같은 역할·스키마를 `src/test/resources/db/test-roles.sql`로 만들고, Flyway를 `movi_owner`로 실행해 테이블 수·옵션 수·역할별 권한을 검증한다(`FlywayMigrationTests`).
 
+## 차량 목록·상세 API
+
+| Endpoint | 내용 |
+|---|---|
+| `GET /api/listings` | 판매 중(`ON_SALE`) 매물 목록. 커서 방식, 기본 20건(최대 100). SOLD는 목록·`totalCount`에서 제외 |
+| `GET /api/listings/{listingId}` | 매물 상세. 없거나 판매 종료면 404 `{"code":"LISTING_NOT_FOUND"}` |
+
+- 필터: `fuel`(여러 개), `mileageMin/Max`(km), `budgetMin/Max`(만 원, 소수 넷째 자리까지 → 원으로 비교, 예산 조건이 있으면 가격 미확인 제외), `optionIds`(모두 포함), `manufacturer`, `model`(모델명 문자열), `year`, `q`(제조사·모델·트림 부분 일치). 정렬은 기본(id 오름차순)과 `PRICE_ASC`(가격 미확인은 맨 뒤), 같은 값이면 id 오름차순.
+- 입력 오류는 400 `{"code":"INVALID_REQUEST","errors":[{"field","code"}]}`. 잘못된 필드를 모두 담는다.
+- API 명세(Swagger): UI `/swagger-ui.html`, OpenAPI JSON `/v3/api-docs` (springdoc-openapi, `/api/**`만 문서화). 개발 서버에서는 `http://127.0.0.1:18080/swagger-ui.html`(루프백 전용).
+- 미확인 값은 0이 아니라 null: 가격(`status: UNKNOWN`), 상세 미수집 매물의 연료·옵션 수·주요 옵션, 변속기·색상, 사진 `kind`, 사고 횟수, 수리 부위가 수집되지 않은 성능점검(`status`·`exteriorRepairCount`·`panels`).
+- 결정 필요(TODO): 주요 옵션 기준(지금은 임시 4개 고정), 기본 등록순 기준(지금은 id 순), 상세 미수집 매물 처리, 공통 모델 ID 필터, 성능점검 AVAILABLE/NONE 판단, 오류 코드 이름, `size` 상한, 운영 환경 Swagger 공개 여부.
+
 ## Health Check
 
 | Endpoint | 용도 |
