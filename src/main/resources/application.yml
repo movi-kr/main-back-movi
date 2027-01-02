@@ -18,6 +18,9 @@ spring:
 
 server:
   port: 8080
+  # proxy nginx(movi.treebomb.org)가 넘기는 X-Forwarded-Proto·Host를 반영한다 (Swagger의 서버 주소가 https://movi.treebomb.org가 되도록).
+  # 앱 포트는 proxy만 닿을 수 있게 막혀 있다 (DOCKER-USER 규칙).
+  forward-headers-strategy: framework
 
 # API 명세 (Swagger UI: /swagger-ui.html, OpenAPI JSON: /v3/api-docs). /api/** 만 문서화한다.
 springdoc:

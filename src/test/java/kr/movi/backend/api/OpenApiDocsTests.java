@@ -67,6 +67,18 @@ class OpenApiDocsTests {
 	}
 
 	@Test
+	void serverUrlFollowsForwardedHeadersFromProxy() throws Exception {
+		MockHttpServletResponse response = this.mvc
+			.perform(get("/v3/api-docs").header("X-Forwarded-Proto", "https")
+				.header("X-Forwarded-Host", "movi.treebomb.org")
+				.header("X-Forwarded-Port", "443"))
+			.andReturn()
+			.getResponse();
+		JsonNode docs = JsonMapper.builder().build().readTree(response.getContentAsString(StandardCharsets.UTF_8));
+		assertThat(docs.get("servers").get(0).get("url").asString()).isEqualTo("https://movi.treebomb.org");
+	}
+
+	@Test
 	void swaggerUiIsServed() throws Exception {
 		MockHttpServletResponse redirect = this.mvc.perform(get("/swagger-ui.html")).andReturn().getResponse();
 		assertThat(redirect.getStatus()).isEqualTo(302);
